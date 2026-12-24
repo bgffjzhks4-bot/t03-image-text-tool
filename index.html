@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>이미지-텍스트 합성 도구 (T03)</title>
+  <!-- 한글 글꼴을 미리 불러와, 저장 전에 글꼴 로딩이 끝나도록 한다(로딩 전 저장 시 글자 위치 어긋남 방지). -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>이미지-텍스트 합성 도구 <span class="tag">T03</span></h1>
+    <p class="sub">이미지에 한글 문구를 얹어 PNG·JPEG로 저장합니다. 로그인이 필요 없으며, 모든 처리는 이 브라우저 안에서만 일어납니다.</p>
+  </header>
+
+  <main class="layout">
+    <!-- 왼쪽: 편집 컨트롤 -->
+    <section class="panel controls" aria-label="편집 도구">
+      <h2>1. 이미지</h2>
+      <label class="field">
+        <span>이미지 파일 (PNG·JPEG만)</span>
+        <input type="file" id="image-input" accept="image/png,image/jpeg" />
+      </label>
+      <div class="row">
+        <button type="button" id="make-gradient" class="btn">기본 배경 생성(그라데이션)</button>
+        <button type="button" id="make-transparent" class="btn">투명 배경</button>
+      </div>
+      <p id="image-msg" class="msg" role="status" aria-live="polite"></p>
+
+      <h2>2. 화면비</h2>
+      <fieldset class="ratios" id="ratio-group">
+        <legend class="sr-only">출력 화면비</legend>
+        <label><input type="radio" name="ratio" value="1:1" checked /> 1:1</label>
+        <label><input type="radio" name="ratio" value="4:5" /> 4:5</label>
+        <label><input type="radio" name="ratio" value="9:16" /> 9:16</label>
+      </fieldset>
+
+      <h2>3. 문구</h2>
+      <label class="field">
+        <span>문구 (여러 줄·이모지 가능)</span>
+        <textarea id="text-input" rows="3" placeholder="여기에 문구를 입력하세요"></textarea>
+      </label>
+      <div class="row">
+        <label class="field grow">
+          <span>글자 크기</span>
+          <input type="range" id="font-size" min="2" max="20" step="0.5" value="8" />
+        </label>
+        <label class="field">
+          <span>색상</span>
+          <input type="color" id="text-color" value="#ffffff" />
+        </label>
+      </div>
+      <div class="row">
+        <label class="field grow">
+          <span>가로 위치</span>
+          <input type="range" id="pos-x" min="0" max="100" step="1" value="50" />
+        </label>
+        <label class="field grow">
+          <span>세로 위치</span>
+          <input type="range" id="pos-y" min="0" max="100" step="1" value="50" />
+        </label>
+      </div>
+      <label class="field">
+        <span>정렬</span>
+        <select id="text-align">
+          <option value="center">가운데</option>
+          <option value="left">왼쪽</option>
+          <option value="right">오른쪽</option>
+        </select>
+      </label>
+
+      <h2>4. 저장</h2>
+      <div class="row">
+        <button type="button" id="download-png" class="btn primary">PNG 다운로드</button>
+        <button type="button" id="download-jpeg" class="btn primary">JPEG 다운로드</button>
+      </div>
+      <p class="hint">저장 파일은 미리보기와 똑같은 캔버스를 그대로 내보냅니다(글꼴 로딩 완료 후). 저장 시 원본 이미지의 위치정보 등 메타데이터는 포함되지 않습니다.</p>
+    </section>
+
+    <!-- 가운데: 미리보기 -->
+    <section class="panel preview" aria-label="미리보기">
+      <h2>미리보기</h2>
+      <div class="canvas-wrap" id="canvas-wrap">
+        <canvas id="canvas" width="1080" height="1080"></canvas>
+      </div>
+      <p class="hint" id="canvas-info"></p>
+    </section>
+
+    <!-- 오른쪽: 템플릿 / JSON / 검사 -->
+    <section class="panel side" aria-label="템플릿과 검사">
+      <h2>5. 템플릿</h2>
+      <div class="row">
+        <input type="text" id="template-name" placeholder="템플릿 이름" class="grow" />
+        <button type="button" id="template-save" class="btn">현재 설정 저장</button>
+      </div>
+      <ul id="template-list" class="template-list" aria-live="polite"></ul>
+
+      <h2>6. JSON 백업</h2>
+      <div class="row">
+        <button type="button" id="json-export" class="btn">내보내기(JSON)</button>
+        <label class="btn file-btn">가져오기(JSON)
+          <input type="file" id="json-import" accept="application/json,.json" hidden />
+        </label>
+      </div>
+      <p id="json-msg" class="msg" role="status" aria-live="polite"></p>
+
+      <h2>7. 극단 입력 자체검사</h2>
+      <button type="button" id="run-tests" class="btn">검사 12건 실행</button>
+      <div id="test-result" class="test-result"></div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p>모든 편집은 브라우저에서만 처리되며 서버로 전송되지 않습니다. 사용 방법과 통과 확인은 저장소의 <code>README.md</code>를 참고하세요.</p>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>
